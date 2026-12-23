@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>メクリタイ！はお引っ越ししました</title>
+<link rel="canonical" href="https://games.robit-devworks.com/mekuritai/">
+<link rel="icon" href="https://games.robit-devworks.com/mekuritai/icons/icon-192.png">
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0716;color:#eae4ff;font-family:sans-serif;text-align:center;padding:20px;box-sizing:border-box}
+a{color:#f3dc8a}.box{max-width:420px;line-height:1.7}.small{font-size:13px;color:#9a90c0}
+button{font:inherit;padding:10px 18px;margin:6px;background:#f3dc8a;color:#2a1a00;border:0;border-radius:8px;cursor:pointer}
+</style>
+<script>
+// 2 回目から（2026-12-23・本人：毎回「お引っ越し」が出ると邪魔）：このページが前に作った引き継ぎコードがあれば、Firebase を待たずにすぐ移る
+(function () {
+  try {
+    var c = (localStorage.getItem('destroy-go-transfer-code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (localStorage.getItem('mekuritai-mvdone') !== c || c.length !== 16) return;
+    var rest = location.pathname.replace(/^\/mekuritai\/?/, ''), NEW = 'https://games.robit-devworks.com/mekuritai/';
+    if (rest && rest !== 'index.html') return;
+    window.MV_FAST = 1; document.documentElement.style.visibility = 'hidden';
+    location.replace(NEW + location.search + '#mv=' + encodeURIComponent(JSON.stringify({ c: c })));
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<div class="box">
+<p id="msg">メクリタイ！は新しい住所へお引っ越ししました。<br>さいふの記録を持って移動しています…</p>
+<p id="more" hidden></p>
+<p class="small">Moving to the new address with your data…<br><a id="go" href="https://games.robit-devworks.com/mekuritai/">games.robit-devworks.com/mekuritai/</a></p>
+</div>
+<script>
+// 前の URL（robit-devworks.github.io/mekuritai/）に置くページ（2026-12-23・本人：自分のドメインへ引っ越し）。
+// さいふの記録はサーバーの「この端末のアカウント」についていて、アカウントは URL ごとに分かれて保存される。
+// だからここで引き継ぎコード（ゲームの 🔑 引き継ぎと同じ作り）を作り、端末の設定（mekuritai-…）といっしょに #mv= につけて新しい URL へ移る。
+// 新しい URL では index.html の頭が受けとり、game.js の firebaseReady がそのコードでログインする（同じアカウントになる）。
+(function () {
+  if (window.MV_FAST) return;
+  var NEW = 'https://games.robit-devworks.com/mekuritai/', XKEY = 'destroy-go-transfer-code';
+  // ゲームの画面でないページ（privacy.html など）は、同じページへそのまま移る
+  var rest = location.pathname.replace(/^\/mekuritai\/?/, '');
+  if (rest && rest !== 'index.html') { location.replace(NEW + rest + location.search + location.hash); return; }
+  var FB = { apiKey: 'AIzaSyDFyXeLsfvOTFrJhPFBFuSbk5_GcDffR9k', authDomain: 'destroy-go.firebaseapp.com', databaseURL: 'https://destroy-go-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'destroy-go' };
+  var CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function rand(n) { var a = new Uint32Array(n), s = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) s += CH[a[i] % CH.length]; return s; }
+  function mail(id) { return 't-' + id.toLowerCase() + '@destroy-go.invalid'; }
+  function fmt(c) { return c.match(/.{4}/g).join('-'); }
+  var ls = {}, n = 0;
+  try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^mekuritai-/.test(k) && k !== 'mekuritai-acct') { ls[k] = localStorage.getItem(k); n++; } } } catch (e) {}
+  var saved = ''; try { saved = (localStorage.getItem(XKEY) || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); } catch (e) {}
+  function go(code) {
+    if (code) try { localStorage.setItem('mekuritai-mvdone', code); } catch (e) {}
+    var o = {}; if (n) o.ls = ls; if (code) o.c = code; if (saved) o.x = fmt(saved);
+    var url = NEW + location.search + (o.ls || o.c ? '#mv=' + encodeURIComponent(JSON.stringify(o)) : '');
+    document.getElementById('go').href = url;
+    location.replace(url);
+  }
+  function stuck(t) {
+    document.getElementById('msg').innerHTML = t;
+    var m = document.getElementById('more'); m.hidden = false;
+    m.innerHTML = '<button id="re">もう一度ためす</button><br><a href="#" id="skip">記録を持たずに新しい住所へ</a>';
+    document.getElementById('re').onclick = function () { location.reload(); };
+    document.getElementById('skip').onclick = function (e) { e.preventDefault(); go(''); };
+  }
+  // この端末でメクリタイを遊んだことがなければ、そのまま移る（デストロイ碁など同じサイトのほかのゲームのアカウントにはさわらない）
+  if (!n) { go(''); return; }
+  var timer = setTimeout(function () { stuck('記録の移動に時間がかかっています。<br>電波のよい所で、もう一度ためしてください。'); }, 15000);
+  // Firebase は遊んだことのある人のときだけ読む（はじめての人と 2 回目からの人は読まずに移る）
+  function load(src, cb) { var e = document.createElement('script'); e.src = src; e.onload = cb; e.onerror = function () { clearTimeout(timer); stuck('読みこみに失敗しました。もう一度ためしてください。'); }; document.head.appendChild(e); }
+  var CDN = 'https://cdn.jsdelivr.net/npm/firebase@10.12.2/';
+  load(CDN + 'firebase-app-compat.js', function () { load(CDN + 'firebase-auth-compat.js', start); });
+  function start() {
+  try {
+    var app = firebase.initializeApp(FB), auth = app.auth();
+    var off = auth.onAuthStateChanged(function (u) {
+      off();
+      if (!u) { clearTimeout(timer); go(''); return; } // アカウントがない＝サーバーの記録がない
+      var pw = u.providerData.filter(function (p) { return p.providerId === 'password'; })[0];
+      if (pw && saved.length === 16) { clearTimeout(timer); go(saved); return; } // 引き継ぎコードを作ってあれば、それを使う
+      var pass = rand(8), p;
+      if (pw) p = u.updatePassword(pass).then(function () { return pw.email.slice(2, 10).toUpperCase() + pass; });
+      else { var id = rand(8); p = u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(mail(id), pass)).then(function () { return id + pass; }); }
+      p.then(function (code) {
+        clearTimeout(timer);
+        try { localStorage.setItem(XKEY, fmt(code)); } catch (e) {}
+        saved = code; go(code);
+      }).catch(function (e) {
+        clearTimeout(timer);
+        if (saved.length === 16) { go(saved); return; }
+        stuck('記録を自動で移せませんでした（' + ((e && e.code) || '?') + '）。<br>新しい住所の ⚙ 設定 →「🔑 引き継ぎ」に、前に作った引き継ぎコードを入れると、記録がもどります。');
+      });
+    });
+  } catch (e) { clearTimeout(timer); stuck('読みこみに失敗しました。もう一度ためしてください。'); }
+  }
+})();
+</script>
+</body>
+</html>
